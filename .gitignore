@@ -12,3 +12,6 @@ client/config/.env.*
 # 本地渲染产物
 client/config/config.yaml
 *.rendered.yaml
+
+# NAS 网关运行配置（含凭据）
+nas/config/

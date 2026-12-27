@@ -134,6 +134,20 @@ powershell -ExecutionPolicy Bypass -File .\client\win.ps1 -Off       # 关闭代
 
 ---
 
+## 客户端接入（NAS 网关）
+
+Mac 会睡眠断网、手机装不了客户端时，用一台常开的 NAS 当局域网代理网关：
+
+```bash
+git clone https://github.com/qianzhanwang/myvpn.git && cd myvpn
+bash nas/setup.sh "https://<服务器IP>.nip.io:8080/<你的sub_id>/mihomo.yaml"
+cd nas && docker compose up -d
+```
+
+然后在局域网设备上把代理指向 `NAS_IP:7890`。详细步骤与各平台入口见 [nas/README.md](nas/README.md)。
+
+---
+
 ## 客户端配置（模板与凭据）
 
 服务端 `/sub` 接口下发的配置与 `client/config/mihomo.tpl.yaml` 等价。需要离线生成或手工微调时：
@@ -189,6 +203,10 @@ myvpn/
 │       ├── mihomo.tpl.yaml     # 客户端配置模板（占位符）
 │       ├── render.sh           # 用 .env 渲染出 config.yaml
 │       └── .env.example        # 凭据模板（真实 .env 不入库）
+├── nas/
+│   ├── docker-compose.yml      # NAS 常驻网关（mihomo 容器，host 网络）
+│   ├── setup.sh                # 拉订阅并自动开启 allow-lan
+│   └── README.md               # 群晖/飞牛/Unraid 接入步骤
 └── docs/
     ├── 运维.md                  # 用户管理、流量、订阅、配置变更、备份
     ├── 排障.md                  # 分层排查法 + 现象对照表 + 实战案例
