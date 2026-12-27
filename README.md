@@ -94,7 +94,11 @@ bash client/mac.sh https://<服务器IP>.nip.io:8080/<你的sub_id>/mihomo.yaml
 ```bash
 bash client/mac.sh --refresh  # 仅更新订阅并重载内核（服务器改了配置后用，无需 sudo）
 bash client/mac.sh --off      # 关闭代理并清理系统代理
+bash client/mac.sh --lan-on   # 开启局域网网关：手机/其他设备可把本机当 HTTP 代理
+bash client/mac.sh --lan-off  # 关闭局域网网关
 ```
+
+**把 Mac 当网关（给 iPhone 等设备用）**：`--lan-on` 会打开 mihomo 的 `allow-lan`、把 `bind-address` 改成 `*`，并打印本机局域网 IP。手机连同一 WiFi 后在「设置 → 无线局域网 → 当前网络 → 配置代理 → 手动」里填 `<Mac 局域网 IP>:7890` 即可，不需要装任何 App。`--refresh` 会自动保留这个开关（订阅会把 `allow-lan` 冲回 false，脚本会重新打开）。限制：仅同一 WiFi 下有效；系统 HTTP 代理只接管 HTTP/HTTPS，不覆盖 UDP 流量。
 
 **开机自动生效**：内核注册为 LaunchAgent（`RunAtLoad` + `KeepAlive`），系统代理写入网络设置持久保存。重启登录后代理自动就位，**不需要重新执行脚本**。只有服务器侧配置变更（加用户、换 SNI、换端口）时才需要 `--refresh`。
 

@@ -34,6 +34,48 @@ disable_proxy() {
 
 if [[ "${SUB_URL}" == "--off" ]]; then disable_proxy; fi
 
+# ---------- 局域网网关模式 ----------
+# 把本机当 HTTP 代理给手机/其他设备用：bash mac.sh --lan-on
+CFG_LAN_MARK="${CFG_DIR}/.lan"
+patch_lan() {
+  [[ -f "$CFG_FILE" ]] || die "配置文件不存在: $CFG_FILE"
+  local tmp="${CFG_FILE}.lan.tmp"
+  if [[ "$1" == "on" ]]; then
+    awk '/^allow-lan:/{print "allow-lan: true"; next}
+         /^bind-address:/{print "bind-address: \"*\""; next}
+         {print}' "$CFG_FILE" > "$tmp"
+  else
+    awk '/^allow-lan:/{print "allow-lan: false"; next}
+         /^bind-address:/{print "bind-address: 127.0.0.1"; next}
+         {print}' "$CFG_FILE" > "$tmp"
+  fi
+  mv "$tmp" "$CFG_FILE"
+}
+
+if [[ "${SUB_URL}" == "--lan-on" || "${SUB_URL}" == "--lan-off" ]]; then
+  [[ -x "${HOME}/.local/bin/mihomo" ]] && export PATH="${HOME}/.local/bin:${PATH}"
+  [[ -f "$CFG_FILE" ]] || die "未找到配置，请先执行: bash mac.sh <订阅URL>"
+  if [[ "${SUB_URL}" == "--lan-on" ]]; then
+    patch_lan on; touch "$CFG_LAN_MARK"
+  else
+    patch_lan off; rm -f "$CFG_LAN_MARK"
+  fi
+  mihomo -t -d "$CFG_DIR" >/dev/null 2>&1 || die "配置校验失败"
+  launchctl kickstart -k "gui/$(id -u)/${PLIST_LABEL}" 2>/dev/null || pkill -f "mihomo -d ${CFG_DIR}" 2>/dev/null || true
+  sleep 2
+  if [[ "${SUB_URL}" == "--lan-on" ]]; then
+    LAN_IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "")
+    LAN_IP="${LAN_IP:-<本机局域网IP>}"
+    c_g "局域网网关已开启: ${LAN_IP}:7890"
+    c_y "手机端: 设置 → 无线局域网 → 当前网络 → 配置代理 → 手动 → 服务器 ${LAN_IP}，端口 7890"
+    OUT=$(curl -s -x "http://${LAN_IP}:7890" --max-time 10 https://api.ipify.org 2>/dev/null || true)
+    [[ -n "${OUT:-}" ]] && c_g "经 ${LAN_IP}:7890 出口 IP: ${OUT}" || c_y "局域网访问验证失败，检查本机 IP 或防火墙"
+  else
+    c_g "局域网网关已关闭（恢复为仅本机 127.0.0.1）"
+  fi
+  exit 0
+fi
+
 # 只更新订阅并重载内核，不触碰系统代理（无需 sudo）
 if [[ "${SUB_URL}" == "--refresh" ]]; then
   if ! command -v mihomo >/dev/null 2>&1; then
@@ -51,6 +93,7 @@ if [[ "${SUB_URL}" == "--refresh" ]]; then
     rm -f "${CFG_FILE}.tmp"
     die "订阅下载失败，配置保持不变"
   fi
+  if [[ -f "$CFG_LAN_MARK" ]]; then patch_lan on; fi
   if ! mihomo -t -d "$CFG_DIR" >/dev/null 2>&1; then
     cp "${CFG_FILE}.bak" "$CFG_FILE" 2>/dev/null || true
     die "新配置校验失败，已回滚旧配置"
