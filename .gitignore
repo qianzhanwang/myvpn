@@ -1,0 +1,14 @@
+.DS_Store
+*.bak
+*.log
+*.swp
+
+# 客户端真实凭据，绝不入库
+client/config/.env
+client/config/.env.local
+client/config/.env.*
+!client/config/.env.example
+
+# 本地渲染产物
+client/config/config.yaml
+*.rendered.yaml

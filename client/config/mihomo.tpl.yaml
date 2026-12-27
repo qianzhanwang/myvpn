@@ -1,0 +1,96 @@
+# Seoul Airport — {{CLIENT_NAME}}
+# 由 client/config/render.sh 从本模板渲染生成
+# 与服务端 /<sub_id>/mihomo.yaml 下发的订阅内容等价，改规则请改 server/install.sh 的 render_subs()
+
+mixed-port: 7890
+allow-lan: false
+bind-address: 127.0.0.1
+mode: rule
+log-level: warning
+ipv6: false
+unified-delay: true
+tcp-concurrent: true
+
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+# 国内 DoH 解析：海外域名在 fake-ip 模式下由服务端解析，本地 DNS 只做兜底
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "*.localdomain"
+    - "localhost.ptlogin2.qq.com"
+  nameserver:
+    - https://223.5.5.5/dns-query
+    - https://1.12.12.12/dns-query
+  proxy-server-nameserver:
+    - https://223.5.5.5/dns-query
+
+proxies:
+  - name: "Seoul-Reality"
+    type: vless
+    server: {{SERVER_IP}}
+    port: {{REALITY_PORT}}
+    uuid: {{VLESS_UUID}}
+    network: tcp
+    udp: true
+    tls: true
+    flow: xtls-rprx-vision
+    servername: {{REALITY_SNI}}
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: {{REALITY_PBK}}
+      short-id: {{REALITY_SID}}
+
+  - name: "Seoul-Hy2"
+    type: hysteria2
+    server: {{SERVER_IP}}
+    port: {{HY2_PORT}}
+    password: "{{HY2_PASSWORD}}"
+    sni: {{HY2_SNI}}
+    skip-cert-verify: true
+    up: "80 Mbps"
+    down: "500 Mbps"
+
+proxy-groups:
+  - name: "PROXY"
+    type: select
+    proxies:
+      - "AUTO"
+      - "Seoul-Reality"
+      - "Seoul-Hy2"
+      - "DIRECT"
+  - name: "AUTO"
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 80
+    proxies:
+      - "Seoul-Reality"
+      - "Seoul-Hy2"
+
+# 全部流量走首尔；国内常见站点直连，避免无谓绕路（纯域名规则，不依赖 geodata）
+rules:
+  - DOMAIN-SUFFIX,local,DIRECT
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,cn,DIRECT
+  - DOMAIN-SUFFIX,aliyun.com,DIRECT
+  - DOMAIN-SUFFIX,aliyuncs.com,DIRECT
+  - DOMAIN-SUFFIX,taobao.com,DIRECT
+  - DOMAIN-SUFFIX,tmall.com,DIRECT
+  - DOMAIN-SUFFIX,jd.com,DIRECT
+  - DOMAIN-SUFFIX,qq.com,DIRECT
+  - DOMAIN-SUFFIX,weixin.qq.com,DIRECT
+  - DOMAIN-SUFFIX,baidu.com,DIRECT
+  - DOMAIN-SUFFIX,bilibili.com,DIRECT
+  - DOMAIN-SUFFIX,163.com,DIRECT
+  - DOMAIN-SUFFIX,126.net,DIRECT
+  - MATCH,PROXY
