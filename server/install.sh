@@ -391,7 +391,34 @@ setup_nginx() {
   jq --argjson p "$SUB_PORT" '.sub_port = $p' "$SETTINGS_FILE" > "$SETTINGS_FILE.tmp" \
     && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
 
-  cat > "$NGINX_SITE" <<NGINX
+  local cert_dir="/etc/letsencrypt/live/${SERVER_IP}.nip.io"
+  if [[ -f "${cert_dir}/fullchain.pem" ]]; then
+    cat > "$NGINX_SITE" <<NGINX
+server {
+    listen ${SUB_PORT} ssl default_server;
+    listen [::]:${SUB_PORT} ssl default_server;
+    server_name _;
+
+    ssl_certificate     ${cert_dir}/fullchain.pem;
+    ssl_certificate_key ${cert_dir}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    root ${WEB_ROOT};
+    autoindex off;
+    server_tokens off;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Cache-Control "no-store" always;
+
+    location / {
+        try_files \$uri =404;
+    }
+}
+NGINX
+  else
+    cat > "$NGINX_SITE" <<NGINX
 server {
     listen ${SUB_PORT} default_server;
     server_name _;
@@ -407,6 +434,7 @@ server {
     }
 }
 NGINX
+  fi
   ln -sf "$NGINX_SITE" "$NGINX_LINK"
   nginx -t >/dev/null 2>&1 || { rm -f "$NGINX_LINK"; die "Nginx 配置校验失败"; }
 }
@@ -994,16 +1022,20 @@ print_summary() {
   echo -e "  ${BOLD}Hysteria2${NC}    ${HY2_PORT}/udp"
   echo -e "  ${BOLD}订阅服务${NC}     ${SUB_PORT}/tcp"
   hr
+  local sub_base="http://${SERVER_IP}:${SUB_PORT}"
+  if [[ -f "/etc/letsencrypt/live/${SERVER_IP}.nip.io/fullchain.pem" ]]; then
+    sub_base="https://${SERVER_IP}.nip.io:${SUB_PORT}"
+  fi
   echo -e "  ${BOLD}Mihomo 订阅${NC}"
-  echo -e "  http://${SERVER_IP}:${SUB_PORT}/${subid}/mihomo.yaml"
+  echo -e "  ${sub_base}/${subid}/mihomo.yaml"
   echo -e "  ${BOLD}Sing-box 订阅${NC}"
-  echo -e "  http://${SERVER_IP}:${SUB_PORT}/${subid}/singbox.json"
+  echo -e "  ${sub_base}/${subid}/singbox.json"
   echo -e "  ${BOLD}通用 Base64${NC}"
-  echo -e "  http://${SERVER_IP}:${SUB_PORT}/${subid}/base64.txt"
+  echo -e "  ${sub_base}/${subid}/base64.txt"
   hr
   echo -e "  ${BOLD}Mac 一键配置${NC}"
-  echo -e "  curl -fsSL http://${SERVER_IP}:${SUB_PORT}/mac.sh -o mac.sh"
-  echo -e "  bash mac.sh http://${SERVER_IP}:${SUB_PORT}/${subid}/mihomo.yaml"
+  echo -e "  curl -fsSL ${sub_base}/mac.sh -o mac.sh"
+  echo -e "  bash mac.sh ${sub_base}/${subid}/mihomo.yaml"
   hr
   echo -e "  ${YELLOW}务必在云控制台安全组放行:${NC}"
   echo -e "    TCP ${PORT_REALITY}   TCP ${SUB_PORT}   UDP ${HY2_PORT}"
@@ -1027,9 +1059,13 @@ print_user_info() {
   hr
   echo -e "  ${BOLD}用户: ${name}${NC}"
   hr
-  echo -e "  ${BOLD}Mihomo${NC}    http://${SERVER_IP}:${SUB_PORT}/${subid}/mihomo.yaml"
-  echo -e "  ${BOLD}Sing-box${NC}  http://${SERVER_IP}:${SUB_PORT}/${subid}/singbox.json"
-  echo -e "  ${BOLD}Base64${NC}    http://${SERVER_IP}:${SUB_PORT}/${subid}/base64.txt"
+  local sub_base="http://${SERVER_IP}:${SUB_PORT}"
+  if [[ -f "/etc/letsencrypt/live/${SERVER_IP}.nip.io/fullchain.pem" ]]; then
+    sub_base="https://${SERVER_IP}.nip.io:${SUB_PORT}"
+  fi
+  echo -e "  ${BOLD}Mihomo${NC}    ${sub_base}/${subid}/mihomo.yaml"
+  echo -e "  ${BOLD}Sing-box${NC}  ${sub_base}/${subid}/singbox.json"
+  echo -e "  ${BOLD}Base64${NC}    ${sub_base}/${subid}/base64.txt"
   echo
   echo -e "  ${DIM}VLESS  : ${uuid}${NC}"
   echo -e "  ${DIM}Hy2    : ${name}:${passes}${NC}"

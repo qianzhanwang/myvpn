@@ -35,7 +35,7 @@ Mac (mihomo)                    首尔 VPS (Debian 13)
 | 服务器 | `<SERVER_IP>`（腾讯云 CVM / 首尔 / Debian 13 / x86_64） |
 | Reality | `443/tcp`，伪装目标 `www.tesla.com` |
 | Hysteria2 | `8443/udp`，自签证书 SNI `www.bing.com` |
-| 订阅服务 | `8080/tcp` |
+| 订阅服务 | `8080/tcp`（HTTPS，Let's Encrypt 证书，主机名 `<SERVER_IP>.nip.io`） |
 | SSH | `ssh seoul`（密钥登录，密码通道已关闭） |
 | 配置目录 | 服务器 `/opt/airport/data/` |
 
@@ -70,13 +70,23 @@ bash server/install.sh --ip 1.2.3.4            # 自动取不到公网 IP 时手
 
 **别忘了云安全组**：`TCP 443`、`TCP 8080`、`UDP 8443`。这是最容易漏、也最容易被误判成"脚本有 bug"的一步。
 
+### 给订阅加 HTTPS（iOS 必需）
+
+iOS 的 ATS 默认禁止 App 访问明文 HTTP —— 很多 iOS 客户端会直接报「无法访问该订阅链接」，而且**请求根本不会发到服务器**（nginx 日志里没有记录）。解决办法：
+
+```bash
+ssh root@<服务器IP> 'bash enable-https.sh'
+```
+
+脚本用 HTTP-01 方式向 Let's Encrypt 申请 `<服务器IP>.nip.io` 的证书（IP 嵌在域名里的公共解析，不需要自己买域名），然后把 8080 站点切成 SSL，并为 `http://IP` 加 301 跳转。`install.sh` 之后重跑时若检测到证书，会自动保持 HTTPS 配置。
+
 ---
 
 ## 客户端接入（macOS）
 
 ```bash
 git clone https://github.com/qianzhanwang/myvpn.git && cd myvpn
-bash client/mac.sh http://<服务器IP>:8080/<你的sub_id>/mihomo.yaml
+bash client/mac.sh https://<服务器IP>.nip.io:8080/<你的sub_id>/mihomo.yaml
 ```
 
 脚本依次完成：下载内核 → 拉订阅 → 注册开机自启（launchd）→ 开系统代理 → 校验出口 IP。
@@ -103,7 +113,7 @@ bash client/mac.sh --off      # 关闭代理并清理系统代理
 ## 客户端接入（Windows）
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\client\win.ps1 http://<服务器IP>:8080/<你的sub_id>/mihomo.yaml
+powershell -ExecutionPolicy Bypass -File .\client\win.ps1 https://<服务器IP>.nip.io:8080/<你的sub_id>/mihomo.yaml
 
 powershell -ExecutionPolicy Bypass -File .\client\win.ps1 -Refresh   # 重新拉订阅并重启
 powershell -ExecutionPolicy Bypass -File .\client\win.ps1 -Off       # 关闭代理
@@ -166,7 +176,8 @@ myvpn/
 ├── README.md
 ├── .gitignore
 ├── server/
-│   └── install.sh              # 服务端单文件：一键安装 + airport 管理 CLI
+│   ├── install.sh              # 服务端单文件：一键安装 + airport 管理 CLI
+│   └── enable-https.sh         # 给订阅服务签发 Let's Encrypt 证书并切 HTTPS
 ├── client/
 │   ├── mac.sh                  # macOS 客户端（由 install.sh heredoc 生成）
 │   ├── win.ps1                 # Windows 客户端（一键接入，无需管理员）
